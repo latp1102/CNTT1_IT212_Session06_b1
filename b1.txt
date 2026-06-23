@@ -1,0 +1,146 @@
+1. Phân tích ngắn gọn
+Bài toán giỏ hàng có tần suất đọc/ghi rất lớn nên nếu ghi trực tiếp vào SQL Database sẽ gây nghẽn I/O, tăng độ trễ và giảm khả năng mở rộng hệ thống. Vì vậy cần đánh giá nhiều phương án lưu trữ khác nhau, phân tích ưu nhược điểm (trade-offs), xem xét tình huống sự cố (what-if) và đề xuất giải pháp triển khai thực tế bằng Spring Boot + Redis.
+2. Prompt tối ưu
+Bạn là một System Architect có kinh nghiệm thiết kế hệ thống thương mại điện tử quy mô lớn.
+Bối cảnh:
+Hệ thống SpeedyCart đang gặp vấn đề hiệu năng do giỏ hàng tạm thời (Shopping Cart) có tần suất đọc/ghi rất cao. Hiện tại dữ liệu giỏ hàng được lưu trực tiếp vào SQL Database, gây nghẽn hệ thống và tăng độ trễ.
+Nhiệm vụ:
+Đề xuất tối thiểu 3 phương án lưu trữ dữ liệu giỏ hàng tạm thời:
+SQL Database
+Redis In-Memory Cache
+Client-side Session/Cookie
+Có thể đề xuất thêm phương án khác nếu phù hợp.
+Lập bảng so sánh chi tiết các phương án theo các tiêu chí:
+Tốc độ đọc/ghi
+Tính đồng nhất dữ liệu
+Khả năng chịu lỗi/mất mát dữ liệu
+Độ phức tạp triển khai
+Khả năng mở rộng hệ thống
+Đưa ra khuyến nghị kiến trúc tối ưu cho hệ thống thương mại điện tử có lượng truy cập lớn.
+Phân tích tình huống What-if:
+"Nếu cụm Redis đột ngột bị crash hoặc mất nguồn điện thì điều gì xảy ra?"
+Yêu cầu:
+Phân tích rủi ro mất dữ liệu.
+Giải thích cơ chế Persistence của Redis:
+RDB
+AOF
+Đề xuất chiến lược kết hợp Redis + SQL Database để đảm bảo giỏ hàng không bị mất hoàn toàn.
+Mô tả quy trình fallback khi Redis gặp sự cố.
+Cung cấp mã nguồn Java Spring Boot:
+Cấu hình RedisTemplate an toàn.
+Sử dụng LettuceConnectionFactory.
+Thiết lập serializer JSON.
+Đảm bảo có thể dùng trong môi trường production.
+Định dạng đầu ra:
+Tóm tắt vấn đề.
+Bảng so sánh công nghệ.
+Phân tích kiến trúc đề xuất.
+Phân tích What-if Scenario.
+Mã nguồn Spring Boot hoàn chỉnh.
+Kết luận cuối cùng.
+3. Minh chứng phản hồi AI (mẫu)
+Tóm tắt vấn đề
+Giỏ hàng là dữ liệu tạm thời nhưng có tần suất truy cập rất cao. Việc ghi trực tiếp vào SQL Database tạo ra áp lực lớn lên hệ quản trị cơ sở dữ liệu. Redis thường là lựa chọn tối ưu vì tốc độ truy cập trong bộ nhớ nhanh hơn nhiều lần so với SQL.
+Bảng so sánh các phương án
+Tiêu chí	SQL Database	Redis cache	Session/cookie
+Tốc độ đọc ghi	Trung bình	Rất nhanh	Rất nhanh
+Tính đồng nhất dữ liệu	Cao	Trung bình - cao	Thấp
+Khả năng chịu lỗi	Cao	Phụ thuộc cấu hình Persistence	Thấp
+Nguy cơ mất dữ liệu	Thấp	Trung bình	Cao
+Khả năng mở rộng	Trung bình	Rất cao	Cao
+Đọ phức tạp triển khai	Thấp	Trung bình	Thấp
+
+
+Kiến trúc đề xuất
+Mô hình tối ưu:
+Client
+   ↓
+Application Server
+   ↓
+Redis Cluster
+   ↓ (backup/fallback)
+SQL Database
+
+Người dùng thao tác giỏ hàng:
+
+Đọc/Ghi trực tiếp Redis.
+Đồng bộ định kỳ xuống SQL.
+Khi checkout, dữ liệu được ghi chính thức vào SQL.
+What-if Scenario
+Redis bị crash hoặc mất điện
+
+Rủi ro:
+
+Dữ liệu chỉ tồn tại trong RAM có thể bị mất.
+Người dùng mất toàn bộ giỏ hàng chưa đồng bộ.
+Giải pháp Redis Persistence
+
+RDB
+
+Chụp snapshot định kỳ.
+Hiệu năng tốt.
+Có thể mất dữ liệu giữa hai lần snapshot.
+
+AOF
+
+Ghi lại mọi lệnh thay đổi dữ liệu.
+Khả năng phục hồi cao hơn.
+Tốn dung lượng và I/O hơn.
+
+Khuyến nghị:
+
+appendonly yes
+appendfsync everysec
+
+Mất tối đa khoảng 1 giây dữ liệu.
+
+Chiến lược Redis + SQL
+User Add Product
+      ↓
+Write Redis
+      ↓
+Async Sync
+      ↓
+SQL Backup
+
+Nếu Redis crash:
+
+Redis Down
+    ↓
+Read Cart From SQL
+    ↓
+Restore Redis
+    ↓
+Continue Service
+
+Kết hợp:
+
+Redis Cluster
+AOF Persistence
+SQL Backup
+Scheduled Sync Job
+
+=> Giỏ hàng gần như không bị mất hoàn toàn.
+
+Mã nguồn RedisTemplate Spring Boot
+@Configuration
+public class RedisConfig {
+    @Bean
+    public RedisConnectionFactory redisConnectionFactory() {
+        return new LettuceConnectionFactory();
+    }
+    @Bean
+    public RedisTemplate<String, Object> redisTemplate(
+            RedisConnectionFactory connectionFactory) {
+        RedisTemplate<String, Object> template = new RedisTemplate<>();
+        template.setConnectionFactory(connectionFactory);
+        GenericJackson2JsonRedisSerializer serializer =
+                new GenericJackson2JsonRedisSerializer();
+        template.setKeySerializer(new StringRedisSerializer());
+        template.setValueSerializer(serializer);
+        template.setHashKeySerializer(new StringRedisSerializer());
+        template.setHashValueSerializer(serializer);
+        template.afterPropertiesSet();
+        return template;
+    }
+}
